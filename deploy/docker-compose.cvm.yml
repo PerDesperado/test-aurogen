@@ -1,0 +1,92 @@
+# ─────────────────────────────────────────────────────────
+# Lobster Cross-CVM Deployment
+# ─────────────────────────────────────────────────────────
+#
+# Architecture:
+#   CVM-A (Boss)       ←── NATS Cluster ──→  CVM-B (Architects)
+#   ┌──────────────┐                         ┌──────────────┐
+#   │ nats-server   │   route: 6222          │ nats-server   │
+#   │ aurogen-boss  │◄═══════════════════════►│ aurogen-arch │
+#   └──────────────┘                         └──────────────┘
+#
+# Deployment:
+#   CVM-A: docker compose -f docker-compose.cvm.yml --profile boss up -d
+#   CVM-B: docker compose -f docker-compose.cvm.yml --profile architect up -d
+#
+# Environment variables (set before deploy):
+#   NATS_CLUSTER_PEER    — IP of the other CVM (e.g., "10.0.1.2")
+#   LOBSTER_BOSS_PWD     — NATS boss user password
+#   LOBSTER_ARCH_PWD     — NATS architect user password
+#   AUROGEN_AGENT_NAME   — Agent name for this instance (e.g., "boss" / "peilinxing")
+#   LLM_API_KEY          — LLM provider API key
+#   LLM_API_BASE         — LLM provider base URL
+# ─────────────────────────────────────────────────────────
+
+services:
+
+  # ── NATS Server (runs on both CVMs, forms a cluster) ──────────
+
+  nats:
+    image: nats:2.10-alpine
+    profiles: ["boss", "architect"]
+    ports:
+      - "4222:4222"   # Client connections
+      - "6222:6222"   # Cluster routing
+      - "8222:8222"   # HTTP monitoring
+    volumes:
+      - ./nats/nats-server.conf:/etc/nats/nats-server.conf:ro
+    command: >
+      -c /etc/nats/nats-server.conf
+      --cluster_name lobster-cluster
+      --cluster nats://0.0.0.0:6222
+      --routes nats-route://${NATS_CLUSTER_PEER:-127.0.0.1}:6222
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8222/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # ── CVM-A: Boss Aurogen Instance ─────────────────────────────
+
+  aurogen-boss:
+    build:
+      context: ../
+      dockerfile: Dockerfile
+    profiles: ["boss"]
+    ports:
+      - "80:8000"
+    depends_on:
+      nats:
+        condition: service_healthy
+    volumes:
+      - boss-workspace:/app/aurogen/.workspace
+    environment:
+      - AUROGEN_NATS_URL=nats://boss:${LOBSTER_BOSS_PWD:-changeme}@nats:4222
+      - AUROGEN_AGENT_NAME=${AUROGEN_AGENT_NAME:-boss}
+      - AUROGEN_AGENT_ROLE=boss
+    restart: unless-stopped
+
+  # ── CVM-B: Architect Aurogen Instance ─────────────────────────
+
+  aurogen-architect:
+    build:
+      context: ../
+      dockerfile: Dockerfile
+    profiles: ["architect"]
+    ports:
+      - "80:8000"
+    depends_on:
+      nats:
+        condition: service_healthy
+    volumes:
+      - arch-workspace:/app/aurogen/.workspace
+    environment:
+      - AUROGEN_NATS_URL=nats://${AUROGEN_AGENT_NAME:-architect}:${LOBSTER_ARCH_PWD:-changeme}@nats:4222
+      - AUROGEN_AGENT_NAME=${AUROGEN_AGENT_NAME:-peilinxing}
+      - AUROGEN_AGENT_ROLE=architect
+    restart: unless-stopped
+
+volumes:
+  boss-workspace:
+  arch-workspace:

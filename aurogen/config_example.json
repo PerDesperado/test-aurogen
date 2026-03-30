@@ -29,6 +29,19 @@
             "description": "web channel",
             "settings": {},
             "emoji": "🌐"
+        },
+        "lobster_main": {
+            "type": "lobster",
+            "agent_name": "main",
+            "description": "Lobster inter-agent NATS channel",
+            "settings": {
+                "nats_url": "nats://localhost:4222",
+                "nats_user": "",
+                "nats_password": "",
+                "agent_role": "boss",
+                "acl_enabled": true
+            },
+            "emoji": "🦞"
         }
     },
     "mcp": {},

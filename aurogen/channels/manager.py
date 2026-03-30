@@ -36,6 +36,7 @@ def _build_registry() -> dict[str, ChannelTypeInfo]:
     from channels.slack import SlackChannel
     from channels.telegram import TelegramChannel
     from channels.whatsapp import WhatsAppChannel
+    from channels.lobster import LobsterChannel
     return {
         "web": ChannelTypeInfo(
             cls=WebChannel,
@@ -88,6 +89,11 @@ def _build_registry() -> dict[str, ChannelTypeInfo]:
             cls=WhatsAppChannel,
             description="WhatsApp channel (Baileys bridge)",
             required_settings=[],
+        ),
+        "lobster": ChannelTypeInfo(
+            cls=LobsterChannel,
+            description="Lobster inter-agent NATS channel",
+            required_settings=["nats_url"],
         ),
     }
 

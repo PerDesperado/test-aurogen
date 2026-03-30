@@ -37,6 +37,9 @@ slackify-markdown
 # Optional: Telegram channel integration
 python-telegram-bot
 
+# Optional: Lobster inter-agent NATS channel
+nats-py
+
 # Optional: Model Context Protocol (MCP) tool integration
 mcp>=1.26.0
 
